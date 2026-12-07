@@ -25,6 +25,16 @@ Windows 上「到点自动播放音视频」的小工具。单文件 exe，不�
 - **便携**：配置存在 exe 同目录的 `tasks.tsv`（UTF-8，制表符分隔），换电脑把整个文件夹拷走即可；换机后在 GUI 点「重建全部任务」把计划任务重新写一遍
 - **不离线不联网**：纯本地，无网络请求、无账号
 
+## 下载
+
+不想自己编译就下现成的：
+
+**[下载 timer-player-v1.5.zip](https://github.com/dosing-xu/timer-player/releases/download/v1.5/timer-player-v1.5.zip)**（约 50 KB，含 exe + 说明 + 空的 `媒体库\`）
+
+解压到任意文件夹，双击 `定时播放.exe` 就能用。更早的版本见 [Releases](https://github.com/dosing-xu/timer-player/releases)。
+
+> 包里不带音乐文件，音视频请自己放进 `媒体库\`。
+
 ## 快速开始
 
 1. 下载或自行编译得到 `定时播放.exe`，放进一个文件夹（路径不要含中文和空格更稳）
