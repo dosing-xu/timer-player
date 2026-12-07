@@ -1,0 +1,15 @@
+# 构建产物
+*.exe
+*.pdb
+*.rsp
+
+# 运行时生成
+媒体库/
+tasks.tsv
+play.log
+
+# 系统 / 编辑器
+Thumbs.db
+desktop.ini
+.vs/
+.vscode/
