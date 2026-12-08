@@ -32,7 +32,7 @@ Windows 上「到点自动播放音视频」的小工具。单文件 exe，不�
 
 不想自己编译就下现成的：
 
-**[下载最新发布包](https://github.com/dosing-xu/timer-player/releases/latest)**（约 51 KB，含 exe + 说明 + 空的 `媒体库\`）
+**[下载最新发布包](https://github.com/dosing-xu/timer-player/releases/latest)**（约 54 KB，含 exe + 说明 + 空的 `媒体库\`）
 
 解压到任意文件夹，双击 `定时播放.exe` 就能用。历史版本见 [Releases](https://github.com/dosing-xu/timer-player/releases)。
 
@@ -55,7 +55,7 @@ Windows 上「到点自动播放音视频」的小工具。单文件 exe，不�
 .\build.ps1
 ```
 
-脚本会调用 `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`，把 `src\*.cs` 编成带图标的单文件 exe（约 145 KB）。
+脚本会调用 `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`，把 `src\*.cs` 编成带图标的单文件 exe（约 149 KB）。
 
 > 注意：`csc.exe` 的 `/out:` 不接受带空格或中文的路径，脚本会自动把源码复制到临时目录编译，再把产物拷回当前目录。
 
