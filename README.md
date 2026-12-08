@@ -22,16 +22,19 @@ Windows 上「到点自动播放音视频」的小工具。单文件 exe，不�
 - **重复规则**：每天 / 工作日 / 每周指定星期 / 仅一次
 - **时长与音量**：到点播 N 分钟后自动停（0 = 整段放完），音量 0–100
 - **全屏播放**：视频任务可选全屏
-- **便携**：配置存在 exe 同目录的 `tasks.tsv`（UTF-8，制表符分隔），换电脑把整个文件夹拷走即可；换机后在 GUI 点「重建全部任务」把计划任务重新写一遍
+- **开机自启**：右上角一键开关（写 `HKCU\...\Run`，不需要管理员权限），开机后静默驻留托盘，双击图标即可打开主界面
+- **便携**：配置存在 exe 同目录的 `tasks.tsv`（UTF-8，制表符分隔），换电脑把整个文件夹拷走即可；换机后在 GUI 点「重建任务」把计划任务重新写一遍
 - **不离线不联网**：纯本地，无网络请求、无账号
+
+![主界面](assets/screenshot.png)
 
 ## 下载
 
 不想自己编译就下现成的：
 
-**[下载 timer-player-v1.5.zip](https://github.com/dosing-xu/timer-player/releases/download/v1.5/timer-player-v1.5.zip)**（约 50 KB，含 exe + 说明 + 空的 `媒体库\`）
+**[下载最新发布包](https://github.com/dosing-xu/timer-player/releases/latest)**（约 51 KB，含 exe + 说明 + 空的 `媒体库\`）
 
-解压到任意文件夹，双击 `定时播放.exe` 就能用。更早的版本见 [Releases](https://github.com/dosing-xu/timer-player/releases)。
+解压到任意文件夹，双击 `定时播放.exe` 就能用。历史版本见 [Releases](https://github.com/dosing-xu/timer-player/releases)。
 
 > 包里不带音乐文件，音视频请自己放进 `媒体库\`。
 

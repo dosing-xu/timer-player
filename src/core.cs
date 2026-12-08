@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace TimerPlayer
 {
@@ -293,6 +294,82 @@ namespace TimerPlayer
             StringBuilder sb = new StringBuilder();
             foreach (TaskItem t in list) sb.AppendLine(t.ToLine());
             File.WriteAllText(StorePath, sb.ToString(), new UTF8Encoding(true));
+        }
+    }
+
+    // ============ 开机自启（当前用户注册表 Run 项） ============
+    static class Startup
+    {
+        public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        public const string ValueName = "定时播放";
+        public const string TrayArg = "--tray";
+
+        // 写进注册表的命令行：exe 全路径 + --tray，开机后静默驻留托盘
+        public static string CommandLine
+        {
+            get { return "\"" + Util.ExePath + "\" " + TrayArg; }
+        }
+
+        public static bool IsEnabled()
+        {
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKey, false))
+                {
+                    if (k == null) return false;
+                    object v = k.GetValue(ValueName);
+                    return v != null && v.ToString().Trim().Length > 0;
+                }
+            }
+            catch { return false; }
+        }
+
+        // 检查启动项指向的 exe 是不是当前这一个（整个文件夹被挪走/拷贝后旧路径会失效）
+        public static bool PointsToThisExe()
+        {
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKey, false))
+                {
+                    if (k == null) return false;
+                    object v = k.GetValue(ValueName);
+                    if (v == null) return false;
+                    string s = v.ToString();
+                    if (s.Length == 0) return false;
+                    int a = s.IndexOf('"');
+                    if (a >= 0)
+                    {
+                        int b = s.IndexOf('"', a + 1);
+                        if (b > a) s = s.Substring(a + 1, b - a - 1);
+                    }
+                    else
+                    {
+                        int sp = s.IndexOf(' ');
+                        if (sp > 0) s = s.Substring(0, sp);
+                    }
+                    return string.Equals(Path.GetFullPath(s).TrimEnd('\\'),
+                                         Path.GetFullPath(Util.ExePath).TrimEnd('\\'),
+                                         StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch { return false; }
+        }
+
+        public static bool Set(bool enable, out string msg)
+        {
+            msg = "";
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey))
+                {
+                    if (k == null) { msg = "无法打开注册表启动项"; return false; }
+                    if (enable) k.SetValue(ValueName, CommandLine, RegistryValueKind.String);
+                    else k.DeleteValue(ValueName, false);
+                }
+                Util.Log((enable ? "已开启开机自启: " : "已关闭开机自启: ") + CommandLine);
+                return true;
+            }
+            catch (Exception ex) { msg = ex.Message; return false; }
         }
     }
 

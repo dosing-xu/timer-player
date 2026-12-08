@@ -21,6 +21,18 @@ namespace TimerPlayer
         [STAThread]
         static void Main(string[] args)
         {
+            // 开机自启拉起：静默驻留托盘，不弹主窗口
+            foreach (string a in args)
+            {
+                if (a == "--tray" || a == "--autostart")
+                {
+                    Application.EnableVisualStyles();
+                    Application.SetCompatibleTextRenderingDefault(false);
+                    Application.Run(new MainForm(true));
+                    return;
+                }
+            }
+
             if (args.Length > 0)
             {
                 if (args[0] == "--play" || args[0] == "--playmulti" || args[0] == "--lib" || args[0] == "--dir")
@@ -109,6 +121,23 @@ namespace TimerPlayer
                     Environment.Exit(failCount > 0 ? 1 : 0);
                 }
 
+                // --startup on|off|status   开机自启开关（注册表 HKCU Run 写入/删除）
+                if (args[0] == "--startup")
+                {
+                    if (args.Length > 1 && args[1] == "status")
+                    {
+                        // winexe 没有控制台，状态用退出码表达：0=已开启，1=已关闭
+                        bool cur = Startup.IsEnabled();
+                        Util.Log("开机自启状态: " + (cur ? "开" : "关") + " " + Startup.CommandLine);
+                        Environment.Exit(cur ? 0 : 1);
+                    }
+                    bool on = args.Length > 1 && args[1] != "off";
+                    string msg;
+                    bool ok = Startup.Set(on, out msg);
+                    Util.Log((ok ? "命令行设置开机自启: " : "命令行设置开机自启失败: ") + (on ? "开" : "关") + " " + msg);
+                    Environment.Exit(ok ? 0 : 1);
+                }
+
                 if (args[0] == "--dialog")
                 {
                     Application.EnableVisualStyles();
@@ -145,14 +174,20 @@ namespace TimerPlayer
         ListView list;
         Label lblTip;
         List<TaskItem> items;
+        Button btnStartup;
+        NotifyIcon tray;
+        bool startHidden;
 
-        public MainForm()
+        public MainForm() : this(false) { }
+
+        public MainForm(bool hidden)
         {
-            Text = "定时播放  v1.5";
+            startHidden = hidden;
+            Text = "定时播放  v1.6";
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(980, 560);
-            MinimumSize = new Size(840, 460);
+            ClientSize = new Size(1040, 600);
+            MinimumSize = new Size(1000, 480);
             Font = new Font("Microsoft YaHei UI", 9.5F);
             BackColor = Color.White;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
@@ -212,14 +247,132 @@ namespace TimerPlayer
             AddButton(flow, "编辑", new EventHandler(OnEdit), false);
             AddButton(flow, "删除", new EventHandler(OnDelete), false);
             AddButton(flow, "试播", new EventHandler(OnTest), false);
-            AddButton(flow, "打开媒体库", new EventHandler(OnOpenLib), false);
-            AddButton(flow, "重建全部任务", new EventHandler(OnRebuild), false);
-            AddButton(flow, "播放日志", new EventHandler(OnLog), false);
+            AddButton(flow, "媒体库", new EventHandler(OnOpenLib), false);
+            AddButton(flow, "重建任务", new EventHandler(OnRebuild), false);
+            AddButton(flow, "日志", new EventHandler(OnLog), false);
+
+            // 开机自启开关固定在工具栏右侧，不与左侧按钮抢位置
+            btnStartup = AddButton(bar, "开机自启：关", new EventHandler(OnToggleStartup), false);
+            btnStartup.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            bar.Resize += delegate { LayoutStartupButton(bar); };
+            LayoutStartupButton(bar);
+            btnStartup.BringToFront();
 
             LoadData();
+            RefreshStartupButton();
+            if (startHidden) SetupTray();
         }
 
-        void AddButton(Control parent, string text, EventHandler h, bool primary)
+        // —— 开机自启：注册表 Run 项开关 ——
+        void LayoutStartupButton(Control bar)
+        {
+            if (btnStartup == null) return;
+            btnStartup.Left = bar.ClientSize.Width - btnStartup.Width - 14;
+            btnStartup.Top = 15;
+        }
+
+        void RefreshStartupButton()
+        {
+            if (btnStartup == null) return;
+            bool on = Startup.IsEnabled();
+            btnStartup.Text = on ? "开机自启：已开" : "开机自启：关";
+            if (on)
+            {
+                btnStartup.BackColor = Program.Orange;
+                btnStartup.ForeColor = Color.White;
+                btnStartup.FlatAppearance.BorderColor = Program.Orange;
+                btnStartup.FlatAppearance.MouseOverBackColor = Program.OrangeDark;
+                btnStartup.FlatAppearance.MouseDownBackColor = Program.OrangeDark;
+            }
+            else
+            {
+                btnStartup.BackColor = Color.White;
+                btnStartup.ForeColor = Program.TextDark;
+                btnStartup.FlatAppearance.BorderColor = Program.OrangeLine;
+                btnStartup.FlatAppearance.MouseOverBackColor = Program.OrangePale;
+                btnStartup.FlatAppearance.MouseDownBackColor = Program.OrangePale2;
+            }
+        }
+
+        void OnToggleStartup(object s, EventArgs e)
+        {
+            bool on = Startup.IsEnabled();
+            if (on)
+            {
+                if (MessageBox.Show(this, "关闭后，开机时「定时播放」不再自动驻留托盘。\r\n\r\n"
+                    + "注意：已建好的定时任务由 Windows 任务计划负责，关掉自启不影响它们照常到点播放。\r\n\r\n确定关闭？",
+                    "关闭开机自启", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            }
+
+            string msg;
+            if (!Startup.Set(!on, out msg))
+            {
+                MessageBox.Show(this, "设置开机自启失败：\r\n" + msg, "失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            RefreshStartupButton();
+            if (!on)
+                MessageBox.Show(this, "已开启开机自启。\r\n\r\n写入：" + Startup.CommandLine
+                    + "\r\n\r\n下次开机后程序会自动启动，缩在右下角托盘里（不弹窗），双击托盘图标可打开主界面。", "成功");
+            else
+                MessageBox.Show(this, "已关闭开机自启，启动项已从注册表移除。", "成功");
+        }
+
+        // —— 托盘驻留（开机自启时用） ——
+        void SetupTray()
+        {
+            ShowInTaskbar = false;
+            WindowState = FormWindowState.Minimized;
+
+            tray = new NotifyIcon();
+            Icon ico = null;
+            try { ico = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            tray.Icon = ico != null ? ico : SystemIcons.Application;
+            tray.Text = "定时播放 · 后台待命";
+            tray.Visible = true;
+            Util.Log("已进入托盘后台模式（开机自启），图标：" + (ico != null ? "OK" : "默认"));
+
+            ContextMenuStrip menu = new ContextMenuStrip();
+            menu.Font = new Font("Microsoft YaHei UI", 9F);
+            menu.Items.Add("打开主界面", null, delegate { ShowFromTray(); });
+            menu.Items.Add("立即打开媒体库", null, delegate
+            {
+                Util.EnsureLib();
+                Process.Start("explorer.exe", "\"" + Util.LibDir + "\"");
+            });
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("退出", null, delegate
+            {
+                tray.Visible = false;
+                tray.Dispose();
+                Application.Exit();
+            });
+            tray.ContextMenuStrip = menu;
+            tray.DoubleClick += delegate { ShowFromTray(); };
+        }
+
+        void ShowFromTray()
+        {
+            ShowInTaskbar = true;
+            Show();
+            WindowState = FormWindowState.Normal;
+            Activate();
+            BringToFront();
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            if (startHidden) Hide();
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            if (tray != null) { tray.Visible = false; tray.Dispose(); tray = null; }
+            base.OnFormClosed(e);
+        }
+
+        Button AddButton(Control parent, string text, EventHandler h, bool primary)
         {
             Button b = new Button();
             b.Text = text;
@@ -250,6 +403,7 @@ namespace TimerPlayer
             }
             b.Click += h;
             parent.Controls.Add(b);
+            return b;
         }
 
         // —— 自绘列表：橙色表头 + 橙色选中行 ——
@@ -308,7 +462,7 @@ namespace TimerPlayer
             list.EndUpdate();
             int n = Util.LibFiles().Count;
             lblTip.Text = "媒体库：" + Util.LibDir + "（" + n + " 个音视频，可直接往里拖文件，可建子文件夹分类）\r\n"
-                        + "共 " + items.Count + " 个定时任务；整个文件夹可整体拷到其它电脑，点「重建全部任务」即可恢复。";
+                        + "共 " + items.Count + " 个定时任务；整个文件夹可整体拷到其它电脑，点「重建任务」即可恢复。";
         }
 
         void OnNew(object s, EventArgs e)
